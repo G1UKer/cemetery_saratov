@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Таблица</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    input {
+      width: 100%;
+      max-width: 500px;
+      padding: 12px;
+      font-size: 16px;
+      margin-bottom: 20px;
+      box-sizing: border-box;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+    }
+
+    th {
+      background: #f2f2f2;
+      position: sticky;
+      top: 0;
+    }
+
+    tr:nth-child(even) {
+      background: #fafafa;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Таблица</h1>
+
+  <input type="text" id="search" placeholder="Поиск по таблице..." />
+
+  <div class="table-wrap">
+    <table id="table"></table>
+  </div>
+
+  <script>
+    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vT4XnzgWphgiB-yZmSXcCzCkhHXOP5T1oyoIjZ3eI3AeIuiztFc-JtkYcUCo9xK2husjWW_1FsocvN-/pub?gid=0&single=true&output=csv";
+
+    let allRows = [];
+
+    async function loadCSV() {
+      const response = await fetch(CSV_URL);
+      const text = await response.text();
+
+      allRows = parseCSV(text);
+      renderTable(allRows);
+    }
+
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let insideQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const nextChar = text[i + 1];
+
+        if (char === '"' && insideQuotes && nextChar === '"') {
+          cell += '"';
+          i++;
+        } else if (char === '"') {
+          insideQuotes = !insideQuotes;
+        } else if (char === "," && !insideQuotes) {
+          row.push(cell);
+          cell = "";
+        } else if ((char === "\n" || char === "\r") && !insideQuotes) {
+          if (cell || row.length) {
+            row.push(cell);
+            rows.push(row);
+            row = [];
+            cell = "";
+          }
+          if (char === "\r" && nextChar === "\n") i++;
+        } else {
+          cell += char;
+        }
+      }
+
+      if (cell || row.length) {
+        row.push(cell);
+        rows.push(row);
+      }
+
+      return rows;
+    }
+
+    function renderTable(rows) {
+      const table = document.getElementById("table");
+      table.innerHTML = "";
+
+      if (!rows.length) {
+        table.innerHTML = "<tr><td>Нет данных</td></tr>";
+        return;
+      }
+
+      const header = rows[0];
+      const body = rows.slice(1);
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+
+      header.forEach(col => {
+        const th = document.createElement("th");
+        th.textContent = col;
+        headRow.appendChild(th);
+      });
+
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+
+      body.forEach(row => {
+        const tr = document.createElement("tr");
+
+        header.forEach((_, index) => {
+          const td = document.createElement("td");
+          td.textContent = row[index] || "";
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      table.appendChild(tbody);
+    }
+
+    document.getElementById("search").addEventListener("input", function () {
+      const query = this.value.toLowerCase().trim();
+
+      if (!query) {
+        renderTable(allRows);
+        return;
+      }
+
+      const header = allRows[0];
+      const filtered = allRows.slice(1).filter(row =>
+        row.join(" ").toLowerCase().includes(query)
+      );
+
+      renderTable([header, ...filtered]);
+    });
+
+    loadCSV();
+  </script>
+
+</body>
+</html>
